@@ -1,0 +1,22 @@
+{
+  "as_of": "2026-11-03",
+  "unit": "USD per million tokens",
+  "source": "Anthropic first-party API list prices. Check the pricing page before trusting a figure older than a few weeks.",
+  "notes": [
+    "Keys are matched as substrings of the model id, longest key first.",
+    "tier is the worker tier this model class maps to; change it if your team uses different models.",
+    "Haiku 5.5 cache prices are derived from the general multipliers (read 0.1x, 5-minute write 1.25x, 1-hour write 2x), not quoted directly.",
+    "Opus 5.5 and Sonnet 5.5 cache writes are derived from the same write multipliers; their cache-read prices are quoted.",
+    "fast_multiplier is applied to every token class when usage.speed is 'fast'. Input and output are quoted at 2x; applying 2x to cache tokens is an assumption."
+  ],
+  "models": {
+    "claude-fable-5-2": {"tier": "lead", "input": 8.00, "output": 40.00, "cache_read": 0.20, "cache_write_5m": 10.00, "cache_write_1h": 16.00, "fast_multiplier": 2},
+    "claude-mythos-5-2": {"tier": "lead", "input": 8.00, "output": 40.00, "cache_read": 0.20, "cache_write_5m": 10.00, "cache_write_1h": 16.00, "fast_multiplier": 2},
+    "claude-opus-5-5": {"tier": "senior", "input": 4.00, "output": 20.00, "cache_read": 0.20, "cache_write_5m": 5.00, "cache_write_1h": 8.00, "fast_multiplier": 2},
+    "claude-sonnet-5-5": {"tier": "standard", "input": 2.00, "output": 10.00, "cache_read": 0.10, "cache_write_5m": 2.50, "cache_write_1h": 4.00},
+    "claude-haiku-5-5": {
+      "tier": "light", "input": 0.10, "output": 0.50, "cache_read": 0.01, "cache_write_5m": 0.125, "cache_write_1h": 0.20,
+      "long_prompt": {"above_tokens": 100000, "input": 0.50, "output": 2.50, "cache_read": 0.05, "cache_write_5m": 0.625, "cache_write_1h": 1.00}
+    }
+  }
+}
