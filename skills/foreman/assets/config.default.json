@@ -19,7 +19,9 @@
     "lead": 3
   },
   "lesson_strike_limit": 3,
+  "elevated_helpers": "ask",
   "_notes": {
+    "elevated_helpers": "ask, approved or never. Whether helpers may run on senior-tier or lead-tier models. 'ask' means the owner has not answered yet: ask before the first one starts. The cost tables flag elevated helpers until this says approved.",
     "context_budget_tokens": "A worker whose context passes this should have handed off. Three field reports asked for a size budget in place of a turn count; 150-200K was the one figure offered. Untested.",
     "lead_context_budget_tokens": "Ask the lead to hand off to a fresh session past this. Leads in the field reached 966K. The number is a guess.",
     "idle_gap_minutes": "A context rewrite after a gap at least this long is counted as an idle rewrite. 5 is the shortest cache lifetime.",

@@ -65,6 +65,7 @@ By default it reads `~/.claude/projects/<project path with slashes as dashes>/`,
 | `cost add --pass N --label codex --cost 3.50 --tier independent --note "vendor invoice"` | Adds spend the transcripts cannot show. |
 | `cost report` | Per-pass table, totals by tier, projection, ceiling, and what is not counted. |
 | `cost lanes` | Cost of each lane-ledger row, cost per finished task, and how often each tier finished its work. |
+| `cost agents` | Every helper with the model it actually ran on, read from the transcripts, plus its tier, lane and cost. Flags helpers on senior-tier or lead-tier models until `elevated_helpers` is `approved`. |
 
 ### Reading the report
 

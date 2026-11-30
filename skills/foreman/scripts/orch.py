@@ -246,8 +246,9 @@ def summarise(responses, prices, cfg, owner_messages=0):
         own = find_price(r["model"], prices)
         own_tier = own["tier"] if own else "unpriced"
         a = agents.setdefault(r["agent"], {"id": r["agent"], "worker": r["worker"], "responses": 0, "cost": 0.0,
-                                           "peak_context": 0, "tiers": Counter()})
+                                           "peak_context": 0, "tiers": Counter(), "models": Counter()})
         a["responses"] += 1
+        a["models"][r["model"]] += 1
         a["tiers"][own_tier] += 1
         tiers[own_tier]["responses"] += 1
         tiers[own_tier]["models"][r["model"]] += 1
@@ -314,6 +315,7 @@ def summarise(responses, prices, cfg, owner_messages=0):
         a["tier"] = a["tiers"].most_common(1)[0][0] if a["tiers"] else "unpriced"
         a["cost"] = round(a["cost"], 4)
         del a["tiers"]
+        a["models"] = dict(a["models"])
     for t in tiers.values():
         for k in ("cost", "cache_read_cost", "cache_write_cost"):
             t[k] = round(t[k], 4)
@@ -380,7 +382,48 @@ def kilo(n):
     return f"{n / 1000:.0f}K"
 
 
-def print_measure(s, title):
+def lane_lookup(ctx):
+    """agent id -> lane name, from the Agent column of the lane ledger."""
+    sec = split_sections(ctx.north.read_text(encoding="utf-8"))[0] if ctx.north.exists() else {}
+    pairs = []
+    for l in parse_table(sec.get("lane ledger", "")):
+        for t in re.split(r"[\s,;]+", l.get("agent", "").lower()):
+            if len(t) >= 2 and not blank(t):
+                pairs.append((t, l.get("lane", "?")))
+
+    def find(agent_id):
+        i = agent_id.lower()
+        for t, lane in pairs:
+            if i == t or i.startswith(t) or i.replace("agent-", "").startswith(t):
+                return lane
+        return "-"
+    return find
+
+
+def print_helpers(agents, ctx=None, limit=None):
+    """Which model each helper actually ran on. Flags helpers on senior-tier or lead-tier models
+    while the owner has not approved them."""
+    workers = [a for a in agents if a.get("worker")]
+    if not workers:
+        print("helpers: none")
+        return
+    lane = lane_lookup(ctx) if ctx else (lambda i: "-")
+    shown = workers if limit is None else workers[:limit]
+    rows = [[a["id"][:22], lane(a["id"]), ", ".join(a.get("models") or ["not recorded"]), a.get("tier", "?"), a["responses"], money(a["cost"])]
+            for a in shown]
+    print(table(["helper", "lane", "model", "tier", "responses", "cost"], rows))
+    if len(shown) < len(workers):
+        print(f"and {len(workers) - len(shown)} cheaper helpers; `cost agents` lists every one")
+    high = [a for a in workers if a.get("tier") in ("lead", "senior")]
+    mode = (ctx.cfg().get("elevated_helpers") or "ask") if ctx else "ask"
+    if high and mode != "approved":
+        models = sorted({m for a in high for m in (a.get("models") or [])})
+        print(f"ELEVATED: {len(high)} helpers ran on senior-or-above models ({', '.join(models) or 'model not recorded'}), "
+              f"{money(sum(a['cost'] for a in high))}, and elevated_helpers is '{mode}'. Ask the owner, record the answer in the North Star, "
+              "then set it to approved or never in config.json.")
+
+
+def print_measure(s, title, ctx=None):
     print(title)
     rows = []
     for t in TIER_ORDER + sorted(k for k in s["tiers"] if k not in TIER_ORDER):
@@ -402,6 +445,7 @@ def print_measure(s, title):
           f"starting agents {money(m.get('agent_start_cost', 0))}")
     if m["workers_over_budget"]:
         print("over the context budget: " + ", ".join(m["workers_over_budget"]))
+    print_helpers(s.get("agents", []), ctx, limit=25)
     for model, n in s["unpriced"].items():
         print(f"NOT PRICED: {n} responses from '{model}' (no entry in prices.json). The total is too low by their cost.")
     for n in s["notes"]:
@@ -411,7 +455,7 @@ def print_measure(s, title):
 def cmd_cost_now(ctx, a):
     ctx.need_state()
     s = measure(ctx, a.transcripts, window_start(ctx, read_jsonl(ctx.ledger)))
-    print_measure(s, f"Since the last recorded pass ({s['files']} transcript files read; nothing recorded):")
+    print_measure(s, f"Since the last recorded pass ({s['files']} transcript files read; nothing recorded):", ctx)
     return 0
 
 
@@ -434,7 +478,7 @@ def record_cost(ctx, pass_no, extra=None, force=False):
 def cmd_cost_record(ctx, a):
     ctx.need_state()
     row, new = record_cost(ctx, a.pass_no, a.transcripts, a.force)
-    print_measure(row, f"Pass {a.pass_no} cost " + ("recorded:" if new else "(already recorded; use --force to redo):"))
+    print_measure(row, f"Pass {a.pass_no} cost " + ("recorded:" if new else "(already recorded; use --force to redo):"), ctx)
     return 0
 
 
@@ -558,6 +602,14 @@ def cmd_cost_lanes(ctx, a):
         print(f"Finished tasks: {len(fin)}, {money(sum(fin) / len(fin))} each on average, counting every tier they passed through.")
     print("'finished here' is the share of closed rows at a tier that ended done rather than promoted or dropped. "
           "Starting a tier below is worth it when this is above that tier's price as a fraction of the next one.")
+    return 0
+
+
+def cmd_cost_agents(ctx, a):
+    ctx.need_state()
+    s = measure(ctx, a.transcripts, parse_ts(ctx.cfg().get("started_at")))
+    print(f"Every helper since the project started ({s['files']} transcript files read), dearest first:")
+    print_helpers(s["agents"], ctx)
     return 0
 
 
@@ -1083,7 +1135,7 @@ def cmd_pass_end(ctx, a):
         die("NORTH_STAR.md not found")
     n = a.pass_no
     row, new = record_cost(ctx, n, a.transcripts, a.force)
-    print_measure(row, f"== Pass {n} cost " + ("(recorded now)" if new else "(recorded earlier)") + " ==")
+    print_measure(row, f"== Pass {n} cost " + ("(recorded now)" if new else "(recorded earlier)") + " ==", ctx)
     report, cum, groups = cost_report(ctx)
     print("\n== Cost over time ==\n" + report)
 
@@ -1189,6 +1241,8 @@ def main():
     p.set_defaults(fn=cmd_cost_report)
     p = c.add_parser("lanes", help="cost per lane and per finished task, and how often each tier finishes its work")
     p.set_defaults(fn=cmd_cost_lanes)
+    p = c.add_parser("agents", help="every helper, the model it actually ran on, its tier, lane and cost")
+    p.add_argument("--transcripts", nargs="*"), p.set_defaults(fn=cmd_cost_agents)
 
     n = sp.add_parser("northstar", help="North Star checks").add_subparsers(dest="sub", required=True)
     p = n.add_parser("check")

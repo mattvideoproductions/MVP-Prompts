@@ -63,6 +63,8 @@ When two of these pull against each other, the higher one wins.
 | Light worker | Smallest model | Lookups, file surveys, bulk text, mechanical edits. |
 | Independent agent | Another vendor or a separate session | Long separate tasks and second opinions, in its own lane with its own files. |
 
+**Elevated helpers need the owner's yes.** A helper on a senior-tier or lead-tier model (Opus, Sol, Astra, Fable and their like) costs two to four times a standard one and eats a subscription's usage limits much faster. Before the first one starts, ask the owner once, in one line: which model, for which task, and why a standard helper will not do. Record the answer with the date under Decisions in the North Star, and set `elevated_helpers` in `.orchestration/config.json` to `approved` or `never`. A yes covers the project unless the owner narrows it. Until there is a yes, helpers stay at standard and light, and work that needs more is the lead's own. The lead itself is the model the owner started the session on and needs no ask.
+
 **What the lead keeps.** Which failure would end the project? That task is the lead's from the first hour. Which task has no clear test of success? The lead defines the test before anyone works on it.
 
 ## The bookkeeping script
@@ -74,6 +76,7 @@ When two of these pull against each other, the higher one wins.
 | `orch.py init` | Creates `.orchestration/` (config, price list, mistake register) and `NORTH_STAR.md` from the template. Keeps existing files. |
 | `orch.py pass-end --pass N` | Closes a pass in one step: records cost by tier, checks the North Star against its last snapshot, runs the mistake check, appends the cost and check lines to the Status log, saves a snapshot. |
 | `orch.py cost now` / `report` / `lanes` | Cost since the last recorded pass; the trend with a projection; cost per lane and how often each tier finishes its work. |
+| `orch.py cost agents` | Every helper in the project with the model it actually ran on, its tier, its lane and its cost. `cost now` and `pass-end` print the same table for the pass. |
 | `orch.py mistakes check --at brief --brief FILE` | Checks a brief before it is sent. Also `--at accept --lane NAME` and `--at owner-report`. |
 | `orch.py mistakes add / answer / report / promote / export` | Registers a new mistake, answers a question with evidence, shows repeats, strengthens a lesson, carries lessons to the next project. |
 
@@ -84,7 +87,7 @@ Exit code 0 means clear, 1 means a past mistake repeated, 2 means questions are 
 1. Read the owner's request twice. Write the one-sentence summary and quote the owner's priorities with today's date.
 2. Run `orch.py init`. Fill in the North Star (`references/north-star.md`).
 3. Write the environment contract, including every exclusive resource and what only the owner can test. Ask the owner only for facts that cannot be found on the machine.
-4. Get the pass cap and any cost ceiling from the owner. If they have not given one, propose a cap, record it as your proposal, and tell them.
+4. Get the pass cap and any cost ceiling from the owner. If they have not given one, propose a cap, record it as your proposal, and tell them. In the same message ask whether helpers may use elevated models (senior tier or above), and record the answer.
 5. Name the one thing that must be excellent. Assign it to yourself.
 6. Build the proof loop before the product: one command that runs unattended and prints a pass or fail table, at the configuration that ships and through the input path a person uses. If the shipping configuration exists only in the owner's hands, write their checklist now.
 7. List the first pass's tasks, each with a gate. Sort by difficulty. Keep the hardest.
@@ -168,12 +171,12 @@ In the field every serious miss passed its gates: a camera stuck in the wrong pl
 
 Tiers exist so that the strongest model works on the hardest problems and no tier burns tokens on a task it has stopped improving.
 
-1. **Choose the starting tier by what a miss costs.** Standard is the default for well-specified work that is cheap to check. Light is for lookups and mechanical work. Start at senior when the task needs judgement across files, or when a failed attempt is expensive to discover, for instance when it costs the owner a hardware test. Starting above standard needs one line of reason in the ledger.
+1. **Choose the starting tier by what a miss costs.** Standard is the default for well-specified work that is cheap to check. Light is for lookups and mechanical work. Start at senior when the task needs judgement across files, or when a failed attempt is expensive to discover, for instance when it costs the owner a hardware test. Starting above standard needs one line of reason in the ledger, and the owner's yes to elevated helpers (Roles and tiers).
 2. **Count strikes.** A strike is one pass by a lane, at its current tier, that the lead verified and found short: the gate failed on the lead's rerun, or it passed and the lead rejected the work for a named defect.
 3. **Charge the right party.** Before recording a strike, ask whether a stronger model given this same brief would have passed. If the brief had the wrong design, the build was stale, the gate was broken or a tool trap ate the run, the failure is the lead's. Fix the brief, add the mistake to the register, and rerun at the same tier with the count unchanged.
 4. **Three strikes is the ceiling. The price gap sets how many of the three a tier gets.** Trying the cheaper tier first only saves money if it succeeds more often than its price as a fraction of the next tier's. Light costs a twentieth of standard, so light gets all three. Standard costs half of senior, and senior half of the lead, so there the default is to promote after the first strike, with one more directed attempt only when that pass closed most of the gap to the bar. Two strikes is the most either gets.
 5. **A plateau promotes at once.** If a pass closed less than about a quarter of the remaining gap, or failed the same rows in the same way, the tier has stalled, whatever the count.
-6. **Carry the history up.** Close the row as promoted and open a new row at the next tier. The promoted brief is the original plus what was tried, the numbers each attempt reached, and the lead's diagnosis of why the tier fell short (`assets/promoted-brief.addendum.md`). A new tier starts with a cold cache, so the brief has to be complete on its own.
+6. **Carry the history up.** Close the row as promoted and open a new row at the next tier. A promotion into the senior tier or above with no yes from the owner on record is a question for the owner, not a quiet promotion: ask, and meanwhile the lead takes the task or the lane waits. The promoted brief is the original plus what was tried, the numbers each attempt reached, and the lead's diagnosis of why the tier fell short (`assets/promoted-brief.addendum.md`). A new tier starts with a cold cache, so the brief has to be complete on its own.
 7. **At the top, go to the owner.** A task promoted to the lead is done by the lead, with a fresh checker. If the lead also strikes out or stalls, there is no further quiet attempt. Take it to the owner with what was tried, the numbers, and the choices: a different design, a smaller scope, a second opinion from the independent agent, a bar change in the owner's words, or shipping with it under Known failures.
 8. **Hand the rest back down.** Once the hard part is solved, the mechanical remainder becomes a new lane at a cheaper tier, with the solution written into its brief.
 
@@ -268,7 +271,8 @@ If several lanes must edit one large file, split the file first or run those lan
 - **Fix fast, then show.** When the owner reports a problem, fix it and let them try again.
 - **Keep going on what does not need an answer.** A pending question does not stop unrelated lanes.
 - **Prefer the reversible action.**
-- **Close with the cost.** After the final pass, send `cost report`: the spend by tier, the trend, and what the figure leaves out.
+- **Say which model did what.** Each pass report to the owner lists the helpers with the model each one ran on, from the helper table `pass-end` prints. A helper can land on a different model than the one the lead asked for, so read the table and do not quote the request.
+- **Close with the cost.** After the final pass, send `cost report` and `cost agents`: the spend by tier, the trend, the model behind every helper, and what the figure leaves out.
 
 ## Running this in Claude Code
 
